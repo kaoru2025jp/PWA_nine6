@@ -1,0 +1,193 @@
+<!DOCTYPE html>  
+<html lang="ja">  
+<head>  
+<meta charset="UTF-8">  
+<title>SOS Normal Distribution</title>  
+<style>  
+#sos_wrap{  
+  display:block !important;  
+  width:95% !important;  
+  max-width:700px !important;  
+  margin:20px auto !important;  
+  padding:15px !important;  
+  background:#ffffff !important;  
+  border:3px solid #000 !important;  
+  font-family:Meiryo,sans-serif !important;  
+  box-sizing:border-box !important;  
+}  
+#sos_wrap h2{ margin:0 0 15px 0 !important; text-align:center !important; }  
+#sos_wrap input[type=number]{ width:100% !important; padding:8px !important; margin-bottom:10px !important; border:1px solid #666 !important; font-size:16px !important; }  
+#sos_wrap button{ width:100% !important; padding:10px !important; background:#0066cc !important; color:#fff !important; border:none !important; cursor:pointer !important; font-size:16px !important; margin-bottom:15px !important; }  
+.slider_block{ margin:15px 0 !important; }  
+.slider_block label{ display:block !important; font-weight:bold !important; margin-bottom:5px !important; }  
+.slider_block input[type=range]{ width:100% !important; }  
+#sos_result{ margin-top:15px !important; padding:10px !important; border:2px solid #000 !important; background:#f8f8f8 !important; white-space:pre-line !important; line-height:1.8 !important; font-weight:bold !important; }  
+#chart{  
+  width:100% !important;  
+  height:280px !important;  
+  border:1px solid #ccc !important;  
+  margin-top:15px !important;  
+  background:#fff !important;  
+  display:block !important;  
+}  
+</style>  
+</head>  
+<body>  
+<div id="sos_wrap">  
+  <h2>SOS Normal Distribution</h2>  
+  <input type="number" id="B" placeholder="B" value="100">  
+  <input type="number" id="S" placeholder="S" value="95">  
+  <input type="number" id="T1" placeholder="T1" value="1">  
+  <input type="number" id="T2" placeholder="T2" value="2">  
+  <button type="button" onclick="calcBase()">計算開始</button>  
+
+  <div id="sos_result">「計算開始」を押してください</div>  
+  <canvas id="chart" width="600" height="280"></canvas>  
+
+  <!-- スライダーをグラフの下に移動 -->
+  <div class="slider_block">  
+    <label>u 平均: <span id="u_adj">0.00</span></label>  
+    <input type="range" id="u" min="-1" max="1" step="0.01" value="0">  
+  </div>  
+  <div class="slider_block">  
+    <label>σ 標準偏差: <span id="sigma_adj">0.50</span></label>  
+    <input type="range" id="sigma" min="0.1" max="1.5" step="0.01" value="0.5">  
+  </div>  
+  <div class="slider_block">  
+    <label>f(x) 倍率: <span id="scale_adj">1.0</span></label>  
+    <input type="range" id="scale" min="0.5" max="3" step="0.1" value="1">  
+  </div>  
+</div>  
+
+<script>  
+let base = {logS:0, logS1:0, logS2:0, S1:0, S2:0};  
+function fmt(v){ return Number(v).toFixed(4); }  
+function fmtPrice(v){ return "¥" + Number(v).toFixed(0); }  
+
+function calcBase(){  
+  var B = parseFloat(document.getElementById("B").value);  
+  var S = parseFloat(document.getElementById("S").value);  
+  var T1 = parseFloat(document.getElementById("T1").value);  
+  var T2 = parseFloat(document.getElementById("T2").value);  
+  if(isNaN(B)||isNaN(S)||isNaN(T1)||isNaN(T2)){  
+    alert("すべての項目を入力してください");  
+    return;  
+  }  
+  var T3=Math.log(T2/T1);  
+  var T4=Math.log(T1/T2);  
+  var S1=S*(1+T3);  
+  var S2=S*(1+T4);  
+
+  base = {  
+    logS: Math.log(S),  
+    logS1: Math.log(S1),  
+    logS2: Math.log(S2),  
+    S1: S1,  
+    S2: S2  
+  };  
+  updateDisplay();  
+}  
+
+function normal(x, u, sigma){  
+  return (1/(sigma*Math.sqrt(2*Math.PI))) * Math.exp(-0.5*Math.pow((x-u)/sigma,2));  
+}  
+
+function updateDisplay(){  
+  let u_adj = base.logS + parseFloat(document.getElementById("u").value);  
+  let sigma_adj = parseFloat(document.getElementById("sigma").value);  
+  let scale_adj = parseFloat(document.getElementById("scale").value);  
+  document.getElementById("u_adj").textContent = fmt(u_adj);  
+  document.getElementById("sigma_adj").textContent = fmt(sigma_adj);  
+  document.getElementById("scale_adj").textContent = scale_adj.toFixed(1);  
+
+  let result =  
+    "log(S)  中心: " + fmt(base.logS) + "  → 価格: " + fmtPrice(Math.exp(base.logS)) + "\n" +  
+    "log(S1) 右側: " + fmt(base.logS1) + "  → 価格: " + fmtPrice(base.S1) + "\n" +  
+    "log(S2) 左側: " + fmt(base.logS2) + "  → 価格: " + fmtPrice(base.S2) + "\n\n" +  
+    "u: " + fmt(u_adj) + "  σ: " + fmt(sigma_adj) + "  倍率: " + scale_adj.toFixed(1) + "\n\n" +  
+    "f(logS2): " + fmt(scale_adj * normal(base.logS2, u_adj, sigma_adj)) + "\n" +  
+    "f(logS): "  + fmt(scale_adj * normal(base.logS, u_adj, sigma_adj)) + "\n" +  
+    "f(logS1): " + fmt(scale_adj * normal(base.logS1, u_adj, sigma_adj));  
+  document.getElementById("sos_result").textContent = result;  
+  drawChart(u_adj, sigma_adj, scale_adj);  
+}  
+
+function drawChart(u=base.logS, sigma=0.5, scale=1){  
+  let canvas = document.getElementById("chart");  
+  if(!canvas) return;  
+  let ctx = canvas.getContext("2d");  
+  let w = canvas.width, h = canvas.height;  
+  ctx.clearRect(0,0,w,h);  
+  if(base.logS === 0) return;  
+
+  let minX = base.logS2 - 1.5;  
+  let maxX = base.logS1 + 1.5;  
+
+  // グリッド  
+  ctx.strokeStyle = "#eee";  
+  ctx.lineWidth = 1;  
+  for(let i=0; i<=10; i++){  
+    let x = i*w/10;  
+    ctx.beginPath();  
+    ctx.moveTo(x, 0);  
+    ctx.lineTo(x, h);  
+    ctx.stroke();  
+  }  
+
+  // 正規分布曲線  
+  ctx.strokeStyle = "#0066cc";  
+  ctx.lineWidth = 3;  
+  ctx.beginPath();  
+  let maxY = 0;  
+  let points = [];  
+  for(let i=0; i<=w; i++){  
+    let x = minX + (maxX-minX)*i/w;  
+    let y = scale * normal(x, u, sigma);  
+    maxY = Math.max(maxY, y);  
+    points.push({x:i, y:y});  
+  }  
+  let scaleY = h*0.8/maxY;  
+  points.forEach((p,i)=>{  
+    let py = h - p.y*scaleY - 20;  
+    if(i==0) ctx.moveTo(p.x, py);  
+    else ctx.lineTo(p.x, py);  
+  });  
+  ctx.stroke();  
+
+  // S, S1, S2 の点 + 価格ラベル  
+  let points3 = [  
+    {x:base.logS2, label:"S2\n" + fmtPrice(base.S2), color:"#e74c3c"},  
+    {x:base.logS,  label:"S\n" + fmtPrice(Math.exp(base.logS)), color:"#27ae60"},  
+    {x:base.logS1, label:"S1\n" + fmtPrice(base.S1), color:"#3498db"}  
+  ];  
+  points3.forEach(p=>{  
+    let px = (p.x-minX)/(maxX-minX)*w;  
+    let py = h - scale*normal(p.x, u, sigma)*scaleY - 20;  
+    ctx.fillStyle = p.color;  
+    ctx.beginPath();  
+    ctx.arc(px, py, 6, 0, Math.PI*2);  
+    ctx.fill();  
+    ctx.fillStyle = "#000";  
+    ctx.font = "bold 12px Meiryo";  
+    let lines = p.label.split("\n");  
+    lines.forEach((line, i)=>{  
+      ctx.fillText(line, px-25, py-12 - i*14);  
+    });  
+  });  
+}  
+
+// スライダーイベント登録  
+['u','sigma','scale'].forEach(id=>{  
+  document.getElementById(id).oninput = updateDisplay;  
+});  
+
+// ページ読み込み時にダミー描画  
+window.onload = function(){  
+  let ctx = document.getElementById("chart").getContext("2d");  
+  ctx.fillStyle = "#999";  
+  ctx.font = "16px Meiryo";  
+  ctx.fillText("「計算開始」を押すとグラフが表示されます", 150, 140);  
+}  
+</script>  
+</body>  
+</html>
